@@ -296,7 +296,7 @@ function initPortfolioFilter() {
 }
 
 /* --------------------------------------------------------------------------
-   6. USD / GBP / CAD Currency Switcher
+   6. USD / EUR / GBP Currency Switcher
    -------------------------------------------------------------------------- */
 function initCurrencySwitcher() {
   const buttons = document.querySelectorAll('[data-currency]');
@@ -305,8 +305,8 @@ function initCurrencySwitcher() {
 
   const rates = {
     USD: { symbol: '$', mult: 1 },
+    EUR: { symbol: '€', mult: 0.92 },
     GBP: { symbol: '£', mult: 0.79 },
-    CAD: { symbol: 'CA$', mult: 1.38 },
   };
 
   buttons.forEach((btn) => {
