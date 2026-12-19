@@ -23,13 +23,7 @@ export default async function handler(req, res) {
 
     const studioName = String(body.studio_name || '').trim().slice(0, 140);
     const studioEmail = String(body.studio_email || '').trim().slice(0, 160);
-    const studioRegion = String(body.studio_region || 'Not specified').trim().slice(0, 80);
-    const studioSoftware = String(body.studio_software || 'Not specified').trim().slice(0, 80);
     const sampleLink = String(body.sample_link || '').trim().slice(0, 500);
-    const styleNotes = String(body.style_notes || '').trim().slice(0, 2000);
-    const services = Array.isArray(body.services)
-      ? body.services.map((s) => String(s).trim().slice(0, 60)).filter(Boolean)
-      : [];
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!studioName || !emailRegex.test(studioEmail)) {
@@ -47,9 +41,7 @@ export default async function handler(req, res) {
       console.warn('RESEND_API_KEY is not configured. Logged submission:', {
         studioName,
         studioEmail,
-        studioRegion,
-        studioSoftware,
-        services,
+        sampleLink,
       });
       return res.status(200).json({
         ok: true,
@@ -61,15 +53,9 @@ export default async function handler(req, res) {
     const textBody = [
       'New Free Test Edit Request — sarmadnadeem.com',
       '==============================================',
-      `Studio / Name: ${studioName}`,
+      `Studio Name: ${studioName}`,
       `Work Email: ${studioEmail}`,
-      `Location: ${studioRegion}`,
-      `Software: ${studioSoftware}`,
-      `Services Requested: ${services.length ? services.join(', ') : 'Not specified'}`,
-      `Test RAW / Smart Preview Link: ${sampleLink || 'Will send after reply'}`,
-      '',
-      'Portfolio URL / Style Notes:',
-      styleNotes || '(None provided)',
+      `Link to 10–15 RAWs & 3–5 Reference Images: ${sampleLink || 'Will send after reply'}`,
     ].join('\n');
 
     const resendRes = await fetch('https://api.resend.com/emails', {
@@ -82,7 +68,7 @@ export default async function handler(req, res) {
         from: fromEmail,
         to: [recipient],
         reply_to: studioEmail,
-        subject: `[Free Test Edit] ${studioName} (${studioRegion})`,
+        subject: `[Free Test Edit] ${studioName}`,
         text: textBody,
       }),
     });
