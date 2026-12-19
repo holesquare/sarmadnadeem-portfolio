@@ -296,43 +296,7 @@ function initPortfolioFilter() {
 }
 
 /* --------------------------------------------------------------------------
-   6. USD / EUR / GBP Currency Switcher
-   -------------------------------------------------------------------------- */
-function initCurrencySwitcher() {
-  const buttons = document.querySelectorAll('[data-currency]');
-  const priceNodes = document.querySelectorAll('[data-usd]');
-  if (!buttons.length || !priceNodes.length) return;
-
-  const rates = {
-    USD: { symbol: '$', mult: 1 },
-    EUR: { symbol: '€', mult: 0.92 },
-    GBP: { symbol: '£', mult: 0.79 },
-  };
-
-  buttons.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const cur = btn.getAttribute('data-currency');
-      const cfg = rates[cur] || rates.USD;
-
-      buttons.forEach((b) => {
-        const active = b === btn;
-        b.classList.toggle('is-active', active);
-        b.setAttribute('aria-pressed', active ? 'true' : 'false');
-      });
-
-      priceNodes.forEach((node) => {
-        const base = parseFloat(node.getAttribute('data-usd'));
-        if (isNaN(base)) return;
-        const isWhole = node.getAttribute('data-whole') === 'true';
-        const val = base * cfg.mult;
-        node.textContent = isWhole ? `${cfg.symbol}${Math.round(val)}` : `${cfg.symbol}${val.toFixed(2)}`;
-      });
-    });
-  });
-}
-
-/* --------------------------------------------------------------------------
-   7. Single-Open FAQ Accordion
+   6. Single-Open FAQ Accordion
    -------------------------------------------------------------------------- */
 function initFaq() {
   const items = document.querySelectorAll('.faq-item');
@@ -484,7 +448,6 @@ document.addEventListener('DOMContentLoaded', () => {
   initAllSliders();
   initLightbox(lenis);
   initPortfolioFilter();
-  initCurrencySwitcher();
   initFaq();
   initMobileDrawer(lenis);
   initScrollReveals();
