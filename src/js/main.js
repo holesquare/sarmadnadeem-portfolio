@@ -389,11 +389,7 @@ function initTestEditForm() {
     const payload = {
       studio_name: String(fd.get('studio_name') || '').trim(),
       studio_email: String(fd.get('studio_email') || '').trim(),
-      studio_region: String(fd.get('studio_region') || ''),
-      studio_software: String(fd.get('studio_software') || ''),
-      services: fd.getAll('services[]'),
       sample_link: String(fd.get('sample_link') || '').trim(),
-      style_notes: String(fd.get('style_notes') || '').trim(),
       website_url_hp: String(fd.get('website_url_hp') || ''),
     };
 
