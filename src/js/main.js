@@ -7,7 +7,7 @@ import { createWebGLGallery } from './webgl-gallery.js';
 gsap.registerPlugin(ScrollTrigger);
 
 /* --------------------------------------------------------------------------
-   1. Editorial Letter-by-Letter Preloader
+   1. Editorial "Sarmad Nadeem" -> "SN" Preloader (tarasyareha.com choreography)
    -------------------------------------------------------------------------- */
 function initPreloader() {
   const preloader = document.getElementById('preloader');
@@ -18,36 +18,107 @@ function initPreloader() {
   const skipDirect =
     Boolean(window.location.hash) || new URLSearchParams(window.location.search).has('nopre');
   const titleEl = preloader.querySelector('.preloader__title');
+  const subEl = preloader.querySelector('.preloader__sub');
 
-  if (prefersReduced || skipDirect) {
+  if (prefersReduced || skipDirect || !titleEl) {
     preloader.remove();
     return;
   }
 
-  if (titleEl) {
-    const raw = titleEl.textContent || 'Sarmad Nadeem';
+  const fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+
+  fontsReady.then(() => {
+    const raw = (titleEl.textContent || 'Sarmad Nadeem').trim();
     titleEl.textContent = '';
-    Array.from(raw).forEach((ch, idx) => {
-      const span = document.createElement('span');
-      span.className = 'preloader__letter';
-      span.style.transitionDelay = `${idx * 28}ms`;
-      span.textContent = ch === ' ' ? '\u00A0' : ch;
-      titleEl.appendChild(span);
+
+    const chars = [];
+    Array.from(raw).forEach((ch) => {
+      if (ch === ' ') {
+        titleEl.appendChild(document.createTextNode(' '));
+      } else {
+        const span = document.createElement('span');
+        span.className = 'preloader__letter';
+        span.textContent = ch;
+        titleEl.appendChild(span);
+        chars.push(span);
+      }
     });
-  }
 
-  requestAnimationFrame(() => {
-    preloader.classList.add('is-animating');
-  });
+    const sChar = chars.find((el) => el.textContent === 'S') || chars[0];
+    const nChar = chars.find((el) => el.textContent === 'N') || chars[chars.length - 1];
+    const fadeChars = chars.filter((el) => el !== sChar && el !== nChar);
 
-  const dismiss = () => {
-    preloader.classList.add('is-done');
-    setTimeout(() => preloader.remove(), 950);
-  };
-  const timer = setTimeout(dismiss, 1300);
-  preloader.addEventListener('click', () => {
-    clearTimeout(timer);
-    dismiss();
+    gsap.set(titleEl, { opacity: 1 });
+    gsap.set(chars, { opacity: 1, x: 0, xPercent: 0 });
+
+    const tl = gsap.timeline({
+      onComplete: () => {
+        preloader.classList.add('is-done');
+        gsap.to(preloader, {
+          delay: 0.45,
+          duration: 0.9,
+          opacity: 0,
+          ease: 'power3.inOut',
+          onComplete: () => preloader.remove(),
+        });
+      },
+    });
+
+    // 1. Hold "Sarmad Nadeem" + softly bring in subtitle to 0.5 opacity
+    tl.to({}, { duration: 0.6 });
+
+    if (subEl) {
+      tl.to(
+        subEl,
+        {
+          opacity: 0.5,
+          y: 0,
+          duration: 1.0,
+          ease: 'power4.out',
+        },
+        0.35
+      );
+    }
+
+    // 2. Fade & shift right (+30%) every letter except S and N
+    tl.to(
+      fadeChars,
+      {
+        opacity: 0,
+        xPercent: 30,
+        stagger: 0.06,
+        duration: 0.8,
+        delay: 0.35,
+        ease: 'power2.in',
+      }
+    );
+
+    // 3. Glide "S" smoothly flush against "N" -> forms "SN" monogram
+    tl.to(sChar, {
+      x: () => {
+        const sRect = sChar.getBoundingClientRect();
+        const nRect = nChar.getBoundingClientRect();
+        return nRect.left - sRect.left - sRect.width;
+      },
+      duration: 0.8,
+      ease: 'power3.inOut',
+    });
+
+    // Click anywhere on curtain to skip immediately
+    preloader.addEventListener(
+      'click',
+      () => {
+        tl.kill();
+        preloader.classList.add('is-done');
+        gsap.to(preloader, {
+          duration: 0.35,
+          opacity: 0,
+          ease: 'power2.out',
+          onComplete: () => preloader.remove(),
+        });
+      },
+      { once: true }
+    );
   });
 }
 
