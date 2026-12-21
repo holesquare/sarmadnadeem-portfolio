@@ -15,8 +15,14 @@ function initPreloader() {
 
   const prefersReduced =
     window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let introPlayed = false;
+  try {
+    introPlayed = sessionStorage.getItem('sn_intro_played') === 'true';
+  } catch {}
   const skipDirect =
-    Boolean(window.location.hash) || new URLSearchParams(window.location.search).has('nopre');
+    introPlayed ||
+    Boolean(window.location.hash) ||
+    new URLSearchParams(window.location.search).has('nopre');
   const titleEl = preloader.querySelector('.preloader__title');
   const subEl = preloader.querySelector('.preloader__sub');
 
@@ -24,6 +30,12 @@ function initPreloader() {
     preloader.remove();
     return;
   }
+
+  const markPlayed = () => {
+    try {
+      sessionStorage.setItem('sn_intro_played', 'true');
+    } catch {}
+  };
 
   const fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
 
@@ -53,6 +65,7 @@ function initPreloader() {
 
     const tl = gsap.timeline({
       onComplete: () => {
+        markPlayed();
         preloader.classList.add('is-done');
         gsap.to(preloader, {
           delay: 0.45,
@@ -108,6 +121,7 @@ function initPreloader() {
     preloader.addEventListener(
       'click',
       () => {
+        markPlayed();
         tl.kill();
         preloader.classList.add('is-done');
         gsap.to(preloader, {
@@ -123,23 +137,29 @@ function initPreloader() {
 }
 
 /* --------------------------------------------------------------------------
-   2. Lenis Smooth Scroll + OGL WebGL Gallery Sync
+   2. Lenis Smooth Scroll (Desktop) + OGL WebGL Gallery Sync
    -------------------------------------------------------------------------- */
 function initSmoothScrollAndWebGL() {
   const webgl = createWebGLGallery();
 
   const prefersReduced =
     window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (prefersReduced) return null;
+  const isTouchOrSmall =
+    window.innerWidth <= 900 ||
+    (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+
+  // Use native 60/120fps inertial touch scroll on mobile devices
+  if (prefersReduced || isTouchOrSmall) return null;
 
   const lenis = new Lenis({
-    duration: 1.15,
+    duration: 1.1,
     easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
     smoothWheel: true,
   });
 
   lenis.on('scroll', (e) => {
     ScrollTrigger.update();
+    webgl.onScroll(e.scroll);
     webgl.setVelocity(e.velocity || 0);
   });
 
@@ -147,18 +167,6 @@ function initSmoothScrollAndWebGL() {
     lenis.raf(time * 1000);
   });
   gsap.ticker.lagSmoothing(0);
-
-  // Smooth anchor scrolling via Lenis
-  document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
-    anchor.addEventListener('click', (e) => {
-      const id = anchor.getAttribute('href');
-      if (!id || id === '#') return;
-      const target = document.querySelector(id);
-      if (!target) return;
-      e.preventDefault();
-      lenis.scrollTo(target, { offset: -20 });
-    });
-  });
 
   return lenis;
 }
@@ -390,14 +398,14 @@ function initFaq() {
 }
 
 /* --------------------------------------------------------------------------
-   8. Mobile Drawer
+   8. Mobile Drawer + Coordinated Anchor Navigation
    -------------------------------------------------------------------------- */
-function initMobileDrawer(lenis) {
+function initMobileDrawerAndAnchors(lenis) {
   const toggle = document.querySelector('[data-nav-toggle]');
   const drawer = document.querySelector('[data-mobile-drawer]');
-  if (!toggle || !drawer) return;
 
   function setOpen(open) {
+    if (!toggle || !drawer) return;
     drawer.classList.toggle('is-open', open);
     drawer.setAttribute('aria-hidden', open ? 'false' : 'true');
     toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -406,10 +414,47 @@ function initMobileDrawer(lenis) {
     document.body.style.overflow = open ? 'hidden' : '';
   }
 
-  toggle.addEventListener('click', () => setOpen(!drawer.classList.contains('is-open')));
-  drawer.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => setOpen(false)));
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && drawer.classList.contains('is-open')) setOpen(false);
+  if (toggle && drawer) {
+    toggle.addEventListener('click', () => setOpen(!drawer.classList.contains('is-open')));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && drawer.classList.contains('is-open')) setOpen(false);
+    });
+  }
+
+  // Single coordinated anchor handler: always closes drawer & restarts Lenis BEFORE scrolling
+  document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
+    anchor.addEventListener('click', (e) => {
+      const id = anchor.getAttribute('href');
+      if (!id || id === '#') return;
+      const target = document.querySelector(id);
+      if (!target) return;
+
+      e.preventDefault();
+
+      const wasDrawerOpen = drawer && drawer.classList.contains('is-open');
+      if (wasDrawerOpen) {
+        setOpen(false);
+      }
+
+      const performScroll = () => {
+        if (lenis) {
+          lenis.start();
+          lenis.scrollTo(target, { offset: -20, force: true });
+        } else {
+          const y = target.getBoundingClientRect().top + window.scrollY - 20;
+          window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+        }
+        try {
+          history.replaceState(null, '', id);
+        } catch {}
+      };
+
+      if (wasDrawerOpen) {
+        requestAnimationFrame(performScroll);
+      } else {
+        performScroll();
+      }
+    });
   });
 }
 
@@ -516,7 +561,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initLightbox(lenis);
   initPortfolioFilter();
   initFaq();
-  initMobileDrawer(lenis);
+  initMobileDrawerAndAnchors(lenis);
   initScrollReveals();
   initTestEditForm();
 });
